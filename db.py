@@ -12,7 +12,7 @@ def get_db_connection():
         database=os.getenv("DB_NAME"),
         port=int(os.getenv("DB_PORT", 3306)),
         cursorclass=pymysql.cursors.DictCursor,
-        ssl_ca="/tmp/cloudattend/ap-south-1-bundle.pem",
+        ssl_ca="/app/ap-south-1-bundle.pem",
         ssl_verify_cert=True,
         ssl_verify_identity=True
     )
