@@ -1,4 +1,4 @@
-name: CloudAttend Docker CI
+name: CloudAttend Docker CI-CD
 
 on:
   push:
@@ -7,6 +7,10 @@ on:
   pull_request:
     branches:
       - main
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   docker-build:
@@ -21,12 +25,23 @@ jobs:
           curl -o ap-south-1-bundle.pem \
           https://truststore.pki.rds.amazonaws.com/ap-south-1/ap-south-1-bundle.pem
 
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build CloudAttend Docker Image
+      - name: Build and Push CloudAttend Docker Image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: false
-          tags: cloudattend:latest
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:latest
+            276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:${{ github.sha }}
