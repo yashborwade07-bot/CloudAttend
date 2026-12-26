@@ -1,10 +1,8 @@
+
 name: CloudAttend Docker CI-CD
 
 on:
   push:
-    branches:
-      - main
-  pull_request:
     branches:
       - main
 
@@ -13,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  docker-build:
+  docker-build-deploy:
     runs-on: ubuntu-latest
 
     steps:
@@ -41,7 +39,23 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name == 'push' }}
+          push: true
           tags: |
             276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:latest
             276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:${{ github.sha }}
+
+      - name: Deploy to EC2 using SSM
+        run: |
+          aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids "i-0061ccde43f87e9f8" \
+            --region ap-south-1 \
+            --comment "Deploy CloudAttend latest Docker image" \
+            --parameters 'commands=[
+              "set -e",
+              "aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin 276023597484.dkr.ecr.ap-south-1.amazonaws.com",
+              "docker pull 276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:latest",
+              "docker stop cloudattend-app || true",
+              "docker rm cloudattend-app || true",
+              "docker run -d --name cloudattend-app --restart unless-stopped --env-file /tmp/cloudattend/.env -p 5000:5000 276023597484.dkr.ecr.ap-south-1.amazonaws.com/cloudattend:latest"
+            ]'
